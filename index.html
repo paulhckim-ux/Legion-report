@@ -3,7 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#1E3A5F">
+<meta name="theme-color" content="#FAF8F4">
+<meta name="color-scheme" content="only light">
+<meta name="supported-color-schemes" content="light">
 <title>레지오 활동보고</title>
 <meta name="description" content="천주교 레지오 마리애 주간 활동보고. 인터넷 없이 휴대폰에서 바로 쓰는 오프라인 활동 기록장입니다.">
 <meta name="mobile-web-app-capable" content="yes">
@@ -43,6 +45,8 @@
 </script>
 <style>
 :root {
+  color-scheme: light;
+  color-scheme: only light;
   --bg: #FAF8F4;
   --navy: #1E3A5F;
   --navy-2: #2B4F78;
@@ -58,10 +62,13 @@
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-html { -webkit-text-size-adjust: 100%; font-size: 18px; }
+html { -webkit-text-size-adjust: 100%; font-size: 18px; color-scheme: light; color-scheme: only light; background-color: #FAF8F4; }
 html.font-large { font-size: 22px; }
 body {
   margin: 0;
+  color-scheme: light;
+  color-scheme: only light;
+  background-color: #FAF8F4;
   font-family: 'Pretendard', 'Pretendard Variable', 'Noto Sans KR', 'Apple SD Gothic Neo', 'Nanum Gothic', 'Malgun Gothic', sans-serif;
   color: var(--ink);
   background-color: var(--bg);
@@ -74,6 +81,8 @@ body {
 body.modal-open { overflow: hidden; }
 button, input, textarea { font-family: inherit; }
 button { touch-action: manipulation; }
+/* V1.4 hotfix: 버튼 안 아이콘(SVG)을 눌러도 button 이벤트로 통하도록 */
+button svg { pointer-events: none; }
 button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px solid rgba(180, 138, 62, .65); outline-offset: 2px; }
 
 /* ===== 상단 고정 헤더 (스크롤해도 맨 위에 붙음) ===== */
@@ -322,6 +331,17 @@ main { display: block; }
 .report-empty .empty-mark { display: flex; justify-content: center; margin-bottom: .3rem; }
 .report-empty p { margin: .15rem 0; font-size: .95rem; font-weight: 700; }
 .report-empty .empty-sub { font-size: .8rem; font-weight: 500; color: #8A8375; }
+/* V1.4 hotfix: ‘활동결과 보기’를 눌렀을 때 결과 카드가 나타났음을 눈에 띄게 강조 */
+.report-flash .report-card { animation: reportFlash 1.3s ease-out 1; }
+.report-flash .tools-head { animation: reportHeadFlash 1.3s ease-out 1; }
+@keyframes reportFlash {
+  0% { box-shadow: 0 0 0 3px rgba(180, 138, 62, .9), 0 3px 14px rgba(30, 58, 95, .08); }
+  100% { box-shadow: 0 0 0 0 rgba(180, 138, 62, 0), 0 3px 14px rgba(30, 58, 95, .08); }
+}
+@keyframes reportHeadFlash {
+  0% { background: #FFF3D6; border-radius: 12px; }
+  100% { background: rgba(255, 243, 214, 0); }
+}
 
 .action-stack { display: flex; flex-direction: column; gap: .45rem; margin: .2rem 0 1rem; }
 .report-actions { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin: .25rem 0 .6rem; }
@@ -1111,6 +1131,7 @@ main { display: block; }
   var openArchiveIds = {};
   var modalCtx = {};
   var toastTimer = null;
+  var reportFlashTimer = null;
   var state = loadState();
 
   /* =========================================================
@@ -1670,10 +1691,13 @@ main { display: block; }
       var panel = document.getElementById('tab-' + n);
       var btn = document.getElementById('tabbtn-' + n);
       var on = (n === tab);
-      panel.hidden = !on;
+      setElHidden(panel, !on);
       btn.setAttribute('aria-selected', on ? 'true' : 'false');
     });
-    if (tab === 3 && reportShown) renderCurrentReport();
+    /* V1.4 hotfix: 활동결과 탭을 열면 결과 카드를 바로 보여 줌 — 인앱 브라우저에서 ‘보기’ 버튼이 동작하지 않아도 결과가 보이도록 */
+    if (tab === 3) {
+      if (!reportShown) revealReport(); else renderCurrentReport();
+    }
     if (tab === 2) syncSubIndent();   /* V1.3: 탭 2가 보이게 되면 소항목 들여쓰기 실측 정렬 */
     if (!silent) {
       try { window.scrollTo(0, 0); } catch (e) {}
@@ -1716,19 +1740,97 @@ main { display: block; }
     renderCurrentReport();
   }
 
-  /* ‘활동결과 보기’ — 이번 주 1장 요약 활동결과 카드를 바로 표시(필요하면 화면 안으로 스크롤) */
-  function showReport() {
-    reportShown = true;
-    if (reportViewEl) reportViewEl.hidden = false;
-    renderCurrentReport();
+  /* =========================================================
+     V1.4 hotfix — 인앱 브라우저(카카오톡 WebView 등) 호환 보강
+     ========================================================= */
+  /* hidden 속성·프로퍼티를 함께 다룸 — 구형 WebView 에서 .hidden 프로퍼티가 없어도 숨김을 해제 */
+  function setElHidden(el, hide) {
+    if (!el) return;
+    if (hide) {
+      try { el.hidden = true; } catch (e) {}
+      el.setAttribute('hidden', '');
+    } else {
+      try { el.hidden = false; } catch (e) {}
+      el.removeAttribute('hidden');
+    }
+  }
+
+  /* closest() 없이 data-* 속성을 가진 가장 가까운 조상(또는 자신) 찾기 — SVG·구형 WebView 호환 */
+  function findUpByAttr(node, attr) {
+    var n = node;
+    while (n && n !== document) {
+      if (n.nodeType === 1 && n.getAttribute && n.getAttribute(attr) !== null) return n;
+      n = n.parentNode;
+    }
+    return null;
+  }
+
+  /* window.scrollTo 가 먹지 않는 WebView 폴백 포함 스크롤 */
+  function scrollWindowTo(y) {
+    y = Math.max(0, Math.round(y));
+    try { window.scrollTo(0, y); } catch (e) {}
+    var got = (typeof window.pageYOffset === 'number') ? window.pageYOffset
+      : ((document.documentElement && document.documentElement.scrollTop) || (document.body && document.body.scrollTop) || 0);
+    if (Math.abs(got - y) > 2) {
+      try { document.documentElement.scrollTop = y; } catch (e) {}
+      try { document.body.scrollTop = y; } catch (e) {}
+    }
+  }
+
+  /* 화면 맨 위에 실제로 붙어 있는 헤더 높이(sticky/fixed 일 때만) */
+  function stickyHeaderOffset() {
+    var hdr = document.querySelector('.app-header');
+    if (!hdr) return 0;
     try {
-      var hdr = document.querySelector('.app-header');
-      var hh = hdr ? hdr.getBoundingClientRect().height : 0;
-      var r = reportViewEl.getBoundingClientRect();
-      if (r.top < hh - 1 || r.top > window.innerHeight - 110) {
-        window.scrollTo(0, Math.max(0, r.top + window.scrollY - hh - 8));
-      }
+      var cs = window.getComputedStyle ? window.getComputedStyle(hdr) : null;
+      var pos = cs ? cs.position : '';
+      if (pos !== 'sticky' && pos !== '-webkit-sticky' && pos !== 'fixed') return 0;
+      var h = hdr.getBoundingClientRect().height;
+      return (h > 0 && h < window.innerHeight * 0.6) ? h : 0;
+    } catch (e) { return 0; }
+  }
+
+  function flashReport() {
+    if (!reportViewEl) return;
+    try {
+      reportViewEl.classList.remove('report-flash');
+      void reportViewEl.offsetWidth;
+      reportViewEl.classList.add('report-flash');
+      clearTimeout(reportFlashTimer);
+      reportFlashTimer = setTimeout(function () {
+        try { reportViewEl.classList.remove('report-flash'); } catch (e) {}
+      }, 1500);
     } catch (e) {}
+  }
+
+  /* ‘활동결과 보기’ — 이번 주 1장 요약 활동결과 카드를 바로 표시하고 강조 */
+  function revealReport() {
+    reportShown = true;
+    setElHidden(reportViewEl, false);
+    renderCurrentReport();
+    flashReport();
+  }
+
+  /* 결과 카드를 고정 헤더 바로 아래로 스크롤(인앱 브라우저 높이·글자 확대에도 항상 보이도록) */
+  function scrollToReport() {
+    try {
+      if (!reportViewEl) return;
+      var hh = stickyHeaderOffset();
+      var y0 = (typeof window.pageYOffset === 'number') ? window.pageYOffset
+        : ((document.documentElement && document.documentElement.scrollTop) || (document.body && document.body.scrollTop) || 0);
+      var top = reportViewEl.getBoundingClientRect().top + y0;
+      var docH = Math.max(document.documentElement ? document.documentElement.scrollHeight : 0, document.body ? document.body.scrollHeight : 0);
+      var max = Math.max(0, docH - window.innerHeight);
+      scrollWindowTo(Math.min(max, top - hh - 8));
+    } catch (e) {}
+  }
+
+  function showReport() {
+    revealReport();
+    scrollToReport();
+    /* 레이아웃이 자리 잡은 뒤 한 번 더 맞춤 */
+    setTimeout(scrollToReport, 90);
+    showToastPlain('이번 주 활동결과를 표시했습니다.', 2400);
   }
 
   var COPY_NOT_MEETING_MSG = '오늘은 회합일이 아닙니다. 그래도 복사하시겠습니까?';
@@ -2134,13 +2236,13 @@ main { display: block; }
   }
 
   function toggleArchiveItem(btn) {
-    var item = btn.closest('[data-archive-id]');
+    var item = findUpByAttr(btn, 'data-archive-id');
     if (!item) return;
     var id = item.getAttribute('data-archive-id');
     var body = item.querySelector('.archive-body');
     if (!body) return;
     var open = body.hidden;
-    body.hidden = !open;
+    setElHidden(body, !open);
     if (open) openArchiveIds[id] = true; else delete openArchiveIds[id];
     btn.setAttribute('aria-expanded', open ? 'true' : 'false');
     var chev = btn.querySelector('.archive-chev');
@@ -2180,14 +2282,15 @@ main { display: block; }
      9. 이벤트 연결
      ========================================================= */
   document.addEventListener('click', function (e) {
-    var target = e.target;
-    if (!target || !target.closest) return;
-    var modalBtn = target.closest('[data-modal-action]');
+    var target = e.target || e.srcElement;
+    if (!target) return;
+    if (target.nodeType === 3) target = target.parentNode;   /* 텍스트 노드가 잡히는 WebView 호환 */
+    var modalBtn = findUpByAttr(target, 'data-modal-action');
     if (modalBtn) {
       handleModalAction(modalBtn.getAttribute('data-modal-action'));
       return;
     }
-    var el = target.closest('[data-action]');
+    var el = findUpByAttr(target, 'data-action');
     if (!el) return;
     var action = el.getAttribute('data-action');
     if (action === 'tab') { switchTab(Number(el.getAttribute('data-tab'))); return; }
@@ -2208,7 +2311,7 @@ main { display: block; }
     if (action === 'save-now') { saveNow(); return; }
     if (action === 'archive-toggle') { toggleArchiveItem(el); return; }
     if (action === 'archive-copy') {
-      var item = el.closest('[data-archive-id]');
+      var item = findUpByAttr(el, 'data-archive-id');
       if (!item) return;
       var id = item.getAttribute('data-archive-id');
       var found = null;
@@ -2217,7 +2320,7 @@ main { display: block; }
       return;
     }
     if (action === 'archive-delete') {
-      var dItem = el.closest('[data-archive-id]');
+      var dItem = findUpByAttr(el, 'data-archive-id');
       if (dItem) askDeleteArchive(dItem.getAttribute('data-archive-id'));
       return;
     }
