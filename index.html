@@ -471,10 +471,11 @@ main { display: block; }
     -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important;
   }
   #printSheet #printSheetImg { display: none !important; }
-  /* V1.4.2: 순백색 캔버스 비트맵(105×148.5mm · 1240×1754px @300dpi).
-     비트맵 픽셀은 강제 다크모드가 뒤집지 못하므로 어떤 브라우저·프린터에서도 흰 종이 + 검은 글씨로 인쇄됩니다. */
-  #printSheet.has-canvas { padding: 0 !important; border: 0 !important; background: #FFFFFF !important; }
-  #printSheet.has-canvas #printSheetImg { display: block !important; width: 105mm !important; height: 148.5mm !important; max-width: none !important; margin: 0 !important; padding: 0 !important; border: 0 !important; }
+  /* V1.4.3: 순백색 캔버스 비트맵이 A4 전체(210×297mm · 2100×2970px @254dpi)를 덮습니다.
+     왼쪽 위 1/4(105×148.5mm)에만 양식을 그리고 나머지 3/4은 순백색 픽셀이라, 삼성 인터넷 강제 다크모드가
+     검게 채울 빈 CSS 영역(2/4·3/4·4/4)이 아예 없습니다. 비트맵 픽셀은 다크모드가 뒤집지 못합니다. */
+  #printSheet.has-canvas { width: 210mm !important; height: 297mm !important; padding: 0 !important; border: 0 !important; background: #FFFFFF !important; overflow: hidden !important; line-height: 0 !important; font-size: 0 !important; }
+  #printSheet.has-canvas #printSheetImg { display: block !important; width: 210mm !important; height: 297mm !important; max-width: none !important; max-height: none !important; margin: 0 !important; padding: 0 !important; border: 0 !important; vertical-align: top !important; }
   #printSheet.has-canvas #printSheetHtml { display: none !important; }
   #printSheet * { box-sizing: border-box; }
   .ps-head { display: flex; align-items: center; gap: 1.8mm; height: 13.5mm; padding-bottom: 1.2mm; border-bottom: 0.4mm solid #1E3A5F; }
@@ -650,7 +651,7 @@ main { display: block; }
 </div>
 
 <!-- ===== 인쇄 전용: A4 1/4 제출용 활동보고 양식 (화면에는 숨김) =====
-     V1.4.2: 순백색 캔버스 비트맵(#printSheetImg)이 1순위, 캔버스를 못 그리는 환경에서는 HTML 양식(#printSheetHtml)을 그대로 인쇄 -->
+     V1.4.3: A4 전체 순백색 캔버스 비트맵(#printSheetImg)이 1순위, 캔버스를 못 그리는 환경에서는 HTML 양식(#printSheetHtml)을 그대로 인쇄 -->
 <div id="printSheet" aria-hidden="true"><img id="printSheetImg" alt=""><div id="printSheetHtml"></div></div>
 
 <!-- ===== 모달 ===== -->
@@ -1350,8 +1351,10 @@ main { display: block; }
   }
 
   /* =========================================================
-     V1.4.2: A4 1/4 제출용 양식을 순백색 캔버스 비트맵으로 직접 그립니다.
-     · 크기 1240×1754px = 105×148.5mm @ 300dpi, 바탕 #FFFFFF 불투명.
+     V1.4.3: A4 전체(210×297mm)를 순백색 캔버스 비트맵으로 그리고, 왼쪽 위 1/4(105×148.5mm)에만
+     제출용 양식을 그립니다.
+     · 크기 2100×2970px = 210×297mm @254dpi(10px/mm). 왼쪽 위 1/4 = 1050×1485px = 105×148.5mm.
+     · 바탕 전체 #FFFFFF 불투명 → 나머지 2/4·3/4·4/4도 순백색 픽셀(다크모드가 검게 채울 CSS 영역 없음).
      · 삼성 인터넷 강제 다크모드(웹사이트 어두운 테마)는 HTML 표·글자 배경을 인쇄 미리보기까지
        검게 뒤집지만, <img> 비트맵 픽셀은 뒤집지 않습니다. 그래서 실제 인쇄는 이 그림으로 합니다.
      · 캔버스를 쓸 수 없는 환경에서는 has-canvas 를 빼고 #printSheetHtml(HTML 표)로 인쇄합니다.
@@ -1407,12 +1410,13 @@ main { display: block; }
   function drawPrintSheetCanvas() {
     var data = printSheetData();
     var canvas = document.createElement('canvas');
-    canvas.width = 1240; canvas.height = 1754;   /* 105×148.5mm @ 300dpi */
+    canvas.width = 2100; canvas.height = 2970;   /* A4 전체 210×297mm @254dpi (10px/mm) */
     var ctx = null;
     try { ctx = canvas.getContext('2d'); } catch (e) { ctx = null; }
     if (!ctx) return null;
     var W = canvas.width, H = canvas.height;
-    var PX = W / 105;                            /* 1mm 당 픽셀 */
+    var PX = W / 210;                            /* 1mm 당 픽셀 (=10) */
+    var QW = 105, QH = 148.5;                    /* 왼쪽 위 1/4 제출 양식 영역(mm) */
     var mm = function (v) { return v * PX; };
     var FONT_FAMILY = "'Pretendard','Noto Sans KR','Apple SD Gothic Neo','Nanum Gothic','Malgun Gothic',sans-serif";
     var fontCss = function (weight, pt) { return weight + ' ' + (pt * 25.4 / 72 * PX).toFixed(2) + 'px ' + FONT_FAMILY; };
@@ -1443,14 +1447,14 @@ main { display: block; }
       return pt;
     }
 
-    /* 1) 순백색 바탕 (불투명 #FFFFFF) */
+    /* 1) A4 전체 순백색 바탕 (불투명 #FFFFFF) — 1/4 밖 2/4·3/4·4/4 도 전부 흰 픽셀 */
     ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, W, H);
 
-    /* 2) 점선 재단 가이드 (0.25mm dashed #8E8E8E) */
+    /* 2) 왼쪽 위 1/4(105×148.5mm) 점선 재단 가이드 (0.25mm dashed #8E8E8E) */
     var bd = 0.25, padL = 2.8, padT = 2.4, padB = 2.4;
     ctx.save();
     ctx.strokeStyle = '#8E8E8E'; ctx.lineWidth = mm(bd); ctx.setLineDash([mm(2.2), mm(1.5)]);
-    ctx.strokeRect(mm(bd / 2), mm(bd / 2), W - mm(bd), H - mm(bd));
+    ctx.strokeRect(mm(bd / 2), mm(bd / 2), mm(QW - bd), mm(QH - bd));
     ctx.restore();
 
     var x0 = bd + padL, y0 = bd + padT;
@@ -1536,7 +1540,8 @@ main { display: block; }
       }
     }
     lastPrintDraw = {
-      width: W, height: H, title: titleText, date: data.dateStr, person: personText,
+      width: W, height: H, quarterWidth: Math.round(mm(QW)), quarterHeight: Math.round(mm(QH)), pxPerMm: PX,
+      title: titleText, date: data.dateStr, person: personText,
       groupName: data.groupName, name: data.name, baptismal: data.baptismal, rows: rowsDrawn
     };
     try { return canvas.toDataURL('image/png'); } catch (e) { return null; }
