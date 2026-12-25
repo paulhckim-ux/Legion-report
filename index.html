@@ -349,6 +349,15 @@ main { display: block; }
 .report-actions .btn-action svg { width: 1.2rem; height: 1.2rem; }
 .report-saved-note { grid-column: 1 / -1; margin: -.1rem 0 0; text-align: center; font-size: .82rem; font-weight: 700; color: var(--muted); line-height: 1.35; }
 
+/* V1.4.2: 카카오톡 인앱 브라우저 안내 띠 — 카톡 안에서 열었을 때만 보임 */
+.kakao-banner { display: flex; align-items: center; gap: 4px; background: #FFF3D6; border: 1px solid var(--gold-line); border-radius: 10px; padding: 4px 4px 4px 7px; font-size: .68rem; font-weight: 700; color: #5B4521; line-height: 1.3; }
+.kakao-banner[hidden] { display: none !important; }
+.kakao-banner-text { flex: 1 1 auto; min-width: 0; word-break: keep-all; }
+.kakao-banner-copy { appearance: none; flex: none; border: 1.5px solid var(--gold); background: #fff; color: var(--gold-dark); border-radius: 8px; min-height: 30px; padding: 0 6px; font-size: .68rem; font-weight: 800; cursor: pointer; white-space: nowrap; }
+.kakao-banner-close { appearance: none; flex: none; border: 0; background: transparent; color: var(--gold-dark); font-size: 1.05rem; font-weight: 800; width: 30px; height: 30px; padding: 0; line-height: 1; cursor: pointer; }
+.modal .modal-bullet { position: relative; margin: .32rem 0; padding-left: .85rem; font-size: .95rem; line-height: 1.55; word-break: keep-all; }
+.modal .modal-bullet::before { content: '•'; position: absolute; left: 0; top: 0; color: var(--gold-dark); font-weight: 800; }
+
 /* 인쇄 전용 시트 (화면에서는 숨김) */
 #printSheet { display: none; }
 .btn-action {
@@ -443,15 +452,30 @@ main { display: block; }
   @page { size: A4 portrait; margin: 0; }
   html, html.font-large { font-size: 10pt !important; }
   html, body { margin: 0 !important; padding: 0 !important; background: #fff !important; width: 210mm; }
+  /* V1.4.2: 삼성 인터넷 강제 다크모드(웹사이트 어두운 테마)의 인쇄 미리보기 검정 반전 방어 */
+  html, body, #printSheet, #printSheet * {
+    color-scheme: light only !important;
+    forced-color-adjust: none !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    filter: none !important;
+    -webkit-filter: none !important;
+  }
   body > *:not(#printSheet) { display: none !important; }
   #printSheet {
     display: block !important; position: static !important;
     width: 105mm; height: 148.5mm; box-sizing: border-box; overflow: hidden;
     padding: 2.4mm 2.8mm 2.4mm; border: 0.25mm dashed #8E8E8E;
-    background: #fff; color: #111;
+    background: #FFFFFF !important; color: #000000 !important;
     font-family: 'Pretendard', 'Noto Sans KR', 'Apple SD Gothic Neo', 'Nanum Gothic', 'Malgun Gothic', sans-serif;
-    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+    -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important;
   }
+  #printSheet #printSheetImg { display: none !important; }
+  /* V1.4.2: 순백색 캔버스 비트맵(105×148.5mm · 1240×1754px @300dpi).
+     비트맵 픽셀은 강제 다크모드가 뒤집지 못하므로 어떤 브라우저·프린터에서도 흰 종이 + 검은 글씨로 인쇄됩니다. */
+  #printSheet.has-canvas { padding: 0 !important; border: 0 !important; background: #FFFFFF !important; }
+  #printSheet.has-canvas #printSheetImg { display: block !important; width: 105mm !important; height: 148.5mm !important; max-width: none !important; margin: 0 !important; padding: 0 !important; border: 0 !important; }
+  #printSheet.has-canvas #printSheetHtml { display: none !important; }
   #printSheet * { box-sizing: border-box; }
   .ps-head { display: flex; align-items: center; gap: 1.8mm; height: 13.5mm; padding-bottom: 1.2mm; border-bottom: 0.4mm solid #1E3A5F; }
   .ps-vex { height: 12.4mm; width: auto; flex: none; display: block; }
@@ -519,6 +543,12 @@ main { display: block; }
       </svg>
       <span>저장</span>
     </button>
+  </div>
+  <!-- V1.4.2: 카카오톡 인앱 브라우저 안내 띠 — 카톡 안에서만 보이고, ×로 닫을 수 있음 -->
+  <div class="kakao-banner" id="kakaoBanner" role="note" aria-label="카카오톡 안내" hidden>
+    <span class="kakao-banner-text">카톡 안에서는 인쇄·설정이 따로 저장됩니다. 홈 화면 아이콘으로 열어 주세요.</span>
+    <button type="button" class="kakao-banner-copy" data-action="copy-url">주소 복사</button>
+    <button type="button" class="kakao-banner-close" data-action="close-kakao-banner" aria-label="안내 닫기">×</button>
   </div>
 </header>
 
@@ -619,8 +649,9 @@ main { display: block; }
   <button type="button" class="toast-undo" id="toastUndo" data-action="undo" hidden>되돌리기</button>
 </div>
 
-<!-- ===== 인쇄 전용: A4 1/4 제출용 활동보고 양식 (화면에는 숨김) ===== -->
-<div id="printSheet" aria-hidden="true"></div>
+<!-- ===== 인쇄 전용: A4 1/4 제출용 활동보고 양식 (화면에는 숨김) =====
+     V1.4.2: 순백색 캔버스 비트맵(#printSheetImg)이 1순위, 캔버스를 못 그리는 환경에서는 HTML 양식(#printSheetHtml)을 그대로 인쇄 -->
+<div id="printSheet" aria-hidden="true"><img id="printSheetImg" alt=""><div id="printSheetHtml"></div></div>
 
 <!-- ===== 모달 ===== -->
 <div class="modal-backdrop" id="modal" hidden>
@@ -1282,8 +1313,8 @@ main { display: block; }
 
   /* A4 1/4 제출용 인쇄 양식 (인쇄할 때만 보임) — 원본 엑셀 ‘주간 레지오 활동기록’ 배치 */
   function renderPrintSheet() {
-    var el = document.getElementById('printSheet');
-    if (!el) return;
+    var host = document.getElementById('printSheetHtml');
+    if (!host) return;
     var w = activeWeek();
     var counts = currentCounts();
     var cols = [
@@ -1306,7 +1337,7 @@ main { display: block; }
     var bp = (state.settings.baptismal || '').trim();
     var brandImg = document.querySelector('.brand-icon');
     var vexSrc = brandImg ? brandImg.getAttribute('src') : '';
-    el.innerHTML = '<div class="ps-head">' +
+    host.innerHTML = '<div class="ps-head">' +
         '<img class="ps-vex" src="' + vexSrc + '" alt="">' +
         '<div class="ps-headtext">' +
           '<div class="ps-title">' + esc(state.settings.groupName || DEFAULT_GROUP) + ' 활동보고</div>' +
@@ -1315,6 +1346,271 @@ main { display: block; }
         '</div>' +
       '</div>' +
       '<div class="ps-cols">' + colsHTML + '</div>';
+    schedulePrintSheetImage();
+  }
+
+  /* =========================================================
+     V1.4.2: A4 1/4 제출용 양식을 순백색 캔버스 비트맵으로 직접 그립니다.
+     · 크기 1240×1754px = 105×148.5mm @ 300dpi, 바탕 #FFFFFF 불투명.
+     · 삼성 인터넷 강제 다크모드(웹사이트 어두운 테마)는 HTML 표·글자 배경을 인쇄 미리보기까지
+       검게 뒤집지만, <img> 비트맵 픽셀은 뒤집지 않습니다. 그래서 실제 인쇄는 이 그림으로 합니다.
+     · 캔버스를 쓸 수 없는 환경에서는 has-canvas 를 빼고 #printSheetHtml(HTML 표)로 인쇄합니다.
+     ========================================================= */
+  var printSheetImgTimer = null;
+  var printVexImg = null;
+  var lastPrintDraw = null;
+
+  function isKakaoInApp() {
+    try { return /KAKAOTALK/i.test(navigator.userAgent || ''); } catch (e) { return false; }
+  }
+
+  function getPrintVexImage() {
+    var brandImg = document.querySelector('.brand-icon');
+    if (brandImg && brandImg.complete && brandImg.naturalWidth > 0) return brandImg;
+    if (!printVexImg) {
+      var src = brandImg ? brandImg.getAttribute('src') : '';
+      if (!src) return null;
+      printVexImg = new Image();
+      printVexImg.src = src;
+    }
+    return (printVexImg.complete && printVexImg.naturalWidth > 0) ? printVexImg : null;
+  }
+
+  function printSheetData() {
+    var w = activeWeek();
+    var counts = currentCounts();
+    var md = parseYMD(w.meetingDate);
+    return {
+      week: w,
+      counts: counts,
+      cols: [
+        { title: '기도·미사·봉사', items: ITEMS.filter(function (it) { return it.tab === 1; }) },
+        { title: '방문·권유·위령·특별기도', items: ITEMS.filter(function (it) { return it.tab === 2; }) }
+      ],
+      dateStr: md.getFullYear() + '년 ' + pad2(md.getMonth() + 1) + '월 ' + pad2(md.getDate()) + '일',
+      groupName: (state.settings.groupName || DEFAULT_GROUP),
+      name: (state.settings.name || '').trim(),
+      baptismal: (state.settings.baptismal || '').trim()
+    };
+  }
+
+  function printSheetSignature() {
+    var d = printSheetData();
+    var parts = [d.dateStr, d.groupName, d.name, d.baptismal];
+    for (var i = 0; i < ITEMS.length; i++) {
+      var id = ITEMS[i].id;
+      parts.push(RETIRED_IDS[id] ? '0' : String(Number(d.counts[id]) || 0));
+    }
+    return parts.join('|');
+  }
+
+  function drawPrintSheetCanvas() {
+    var data = printSheetData();
+    var canvas = document.createElement('canvas');
+    canvas.width = 1240; canvas.height = 1754;   /* 105×148.5mm @ 300dpi */
+    var ctx = null;
+    try { ctx = canvas.getContext('2d'); } catch (e) { ctx = null; }
+    if (!ctx) return null;
+    var W = canvas.width, H = canvas.height;
+    var PX = W / 105;                            /* 1mm 당 픽셀 */
+    var mm = function (v) { return v * PX; };
+    var FONT_FAMILY = "'Pretendard','Noto Sans KR','Apple SD Gothic Neo','Nanum Gothic','Malgun Gothic',sans-serif";
+    var fontCss = function (weight, pt) { return weight + ' ' + (pt * 25.4 / 72 * PX).toFixed(2) + 'px ' + FONT_FAMILY; };
+
+    /* 글자 세로 가운데 정렬 — 실제 글리프 상·하 경계를 재어 기준선을 맞춤 */
+    function baselineY(text, cy) {
+      var m = ctx.measureText(text);
+      var asc = m.actualBoundingBoxAscent, desc = m.actualBoundingBoxDescent;
+      if (typeof asc === 'number' && typeof desc === 'number' && (asc || desc)) return cy + (asc - desc) / 2;
+      return cy;
+    }
+    function fitPt(text, weight, pt, maxW) {
+      var p = pt, guard = 0;
+      ctx.font = fontCss(weight, p);
+      while (ctx.measureText(text).width > maxW && p > 4 && guard < 60) {
+        p = Math.round((p - 0.15) * 100) / 100;
+        ctx.font = fontCss(weight, p);
+        guard++;
+      }
+      return p;
+    }
+    function putText(text, x, cy, weight, pt, color, align, maxW) {
+      if (maxW) pt = fitPt(text, weight, pt, maxW); else ctx.font = fontCss(weight, pt);
+      ctx.fillStyle = color;
+      ctx.textAlign = align || 'left';
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillText(text, x, baselineY(text, cy));
+      return pt;
+    }
+
+    /* 1) 순백색 바탕 (불투명 #FFFFFF) */
+    ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, W, H);
+
+    /* 2) 점선 재단 가이드 (0.25mm dashed #8E8E8E) */
+    var bd = 0.25, padL = 2.8, padT = 2.4, padB = 2.4;
+    ctx.save();
+    ctx.strokeStyle = '#8E8E8E'; ctx.lineWidth = mm(bd); ctx.setLineDash([mm(2.2), mm(1.5)]);
+    ctx.strokeRect(mm(bd / 2), mm(bd / 2), W - mm(bd), H - mm(bd));
+    ctx.restore();
+
+    var x0 = bd + padL, y0 = bd + padT;
+    var contentW = 105 - 2 * (bd + padL);
+    var headH = 13.5, headLineW = 0.4;
+    var colsGap = 2, colsTop = y0 + headH + 1.4;
+    var colsH = 148.5 - colsTop - (bd + padB);
+    var colW = (contentW - colsGap) / 2;
+    var headContentH = headH - headLineW;
+
+    /* 3) 머리: 고해상도 벡실리움 + {단체명} 활동보고 + 날짜 + 이름/세례명 */
+    var vex = getPrintVexImage();
+    var vexOK = !!(vex && vex.naturalWidth > 0 && vex.naturalHeight > 0);
+    var vexH = 12.4;
+    var vexW = vexOK ? vexH * vex.naturalWidth / vex.naturalHeight : 0;
+    if (vexOK) {
+      try { ctx.drawImage(vex, mm(x0), mm(y0 + (headContentH - vexH) / 2), mm(vexW), mm(vexH)); } catch (e) {}
+    }
+    var textX = x0 + (vexOK ? vexW + 1.8 : 0);
+    var maxTextW = mm(contentW - (textX - x0));
+    var titleText = data.groupName + ' 활동보고';
+    var personText = '이름: ' + (data.name || '________') + '   세례명: ' + (data.baptismal || '________');
+    var titlePt = fitPt(titleText, 800, 11, maxTextW);
+    var datePt = 8;
+    var personPt = fitPt(personText, 700, 8, maxTextW);
+    var titleH = titlePt * 25.4 / 72 * 1.15;
+    var smallH = datePt * 25.4 / 72 * 1.15;
+    var personH = personPt * 25.4 / 72 * 1.15;
+    var gapH = 0.35;
+    var totalHeadTextH = titleH + smallH + personH + gapH * 2;
+    var ty = y0 + Math.max(0, (headContentH - totalHeadTextH) / 2);
+    putText(titleText, mm(textX), mm(ty + titleH / 2), 800, titlePt, '#1E3A5F', 'left', 0);
+    putText(data.dateStr, mm(textX), mm(ty + titleH + gapH + smallH / 2), 700, datePt, '#222222', 'left', 0);
+    putText(personText, mm(textX), mm(ty + titleH + gapH + smallH + gapH + personH / 2), 700, personPt, '#222222', 'left', 0);
+    ctx.fillStyle = '#1E3A5F';
+    ctx.fillRect(mm(x0), mm(y0 + headH - headLineW), mm(contentW), mm(headLineW));
+
+    /* 4) 두 칸 표: 왼쪽 19 + 오른쪽 29 = 48칸 */
+    var rowsDrawn = [];
+    for (var c = 0; c < data.cols.length; c++) {
+      var col = data.cols[c];
+      var colX = x0 + c * (colW + colsGap);
+      var colheadH = 6.6 * 25.4 / 72 * 1.2 + 0.7;
+      ctx.fillStyle = '#1E3A5F';
+      ctx.fillRect(mm(colX), mm(colsTop), mm(colW), mm(colheadH));
+      putText(col.title, mm(colX + colW / 2), mm(colsTop + colheadH / 2), 800, 6.6, '#FFFFFF', 'center', mm(colW - 1.2));
+      var rowsTop = colsTop + colheadH;
+      var rowsH = colsH - colheadH;
+      var rowsBottom = colsTop + colsH;
+      var items = col.items;
+      var n = items.length;
+      var rowH = rowsH / n;
+      var countW = 8.6;
+      var divX = colX + colW - countW;
+      var lineB = 0.18;
+      /* 표 바깥 테두리: 왼쪽 · 오른쪽 · 아래 (0.25mm #333) */
+      ctx.save();
+      ctx.strokeStyle = '#333333'; ctx.lineWidth = mm(0.25);
+      ctx.beginPath();
+      ctx.moveTo(mm(colX + 0.125), mm(rowsTop));
+      ctx.lineTo(mm(colX + 0.125), mm(rowsBottom - 0.125));
+      ctx.lineTo(mm(colX + colW - 0.125), mm(rowsBottom - 0.125));
+      ctx.lineTo(mm(colX + colW - 0.125), mm(rowsTop));
+      ctx.stroke();
+      ctx.restore();
+      for (var i = 0; i < n; i++) {
+        var it = items[i];
+        var rt = rowsTop + i * rowH;
+        var rb = rt + rowH;
+        var cy = rt + rowH / 2;
+        if (i < n - 1) {   /* 행 구분선 */
+          ctx.fillStyle = '#777777';
+          ctx.fillRect(mm(colX + 0.125), mm(rb - lineB / 2), mm(colW - 0.25), mm(lineB));
+        }
+        /* 이름 칸 ↔ 횟수 칸 세로 구분선 */
+        ctx.fillStyle = '#777777';
+        ctx.fillRect(mm(divX - lineB / 2), mm(rt), mm(lineB), mm(rowH));
+        var label = it.group ? (it.group + ' ' + it.sub) : it.name;
+        var val = RETIRED_IDS[it.id] ? 0 : (Number(data.counts[it.id]) || 0);
+        putText(label, mm(colX + 0.8), mm(cy), 600, 6.2, '#111111', 'left', mm(divX - 0.7 - (colX + 0.8)));
+        if (val > 0) putText(String(val), mm(divX + countW / 2), mm(cy), 800, 7.6, '#111111', 'center', mm(countW - 0.8));
+        rowsDrawn.push({ label: label, count: val });
+      }
+    }
+    lastPrintDraw = {
+      width: W, height: H, title: titleText, date: data.dateStr, person: personText,
+      groupName: data.groupName, name: data.name, baptismal: data.baptismal, rows: rowsDrawn
+    };
+    try { return canvas.toDataURL('image/png'); } catch (e) { return null; }
+  }
+
+  function refreshPrintSheetImage(force) {
+    var el = document.getElementById('printSheet');
+    var img = document.getElementById('printSheetImg');
+    if (!el || !img) return false;
+    try {
+      var sig = printSheetSignature();
+      var sameSig = el.classList.contains('has-canvas') && img.getAttribute('data-sig') === sig;
+      if (!force && sameSig && img.complete && img.naturalWidth > 0) return true;
+      if (!force && sameSig && !img.complete) return false;   /* 디코딩 중 */
+      var url = drawPrintSheetCanvas();
+      if (!url) { el.classList.remove('has-canvas'); return false; }
+      if (img.getAttribute('data-sig') !== sig || force) {
+        img.setAttribute('data-sig', sig);
+        img.src = url;
+      }
+      el.classList.add('has-canvas');
+      return !!(img.complete && img.naturalWidth > 0);
+    } catch (e) {
+      try { el.classList.remove('has-canvas'); } catch (e2) {}
+      return false;
+    }
+  }
+
+  function schedulePrintSheetImage() {
+    if (printSheetImgTimer) { clearTimeout(printSheetImgTimer); printSheetImgTimer = null; }
+    printSheetImgTimer = setTimeout(function () {
+      printSheetImgTimer = null;
+      refreshPrintSheetImage(false);
+    }, 120);
+  }
+
+  /* 인쇄 버튼: 카톡 인앱 브라우저에서는 인쇄가 안 되므로 안내 모달, 그 밖에는 순백색 비트맵으로 인쇄 */
+  function printQuarterSheet() {
+    if (printSheetImgTimer) { clearTimeout(printSheetImgTimer); printSheetImgTimer = null; }
+    var el = document.getElementById('printSheet');
+    var img = document.getElementById('printSheetImg');
+    var ready = !!(el && img && el.classList.contains('has-canvas') && img.complete && img.naturalWidth > 0);
+    if (!ready) {
+      if (img) { try { img.removeAttribute('data-sig'); } catch (e) {} }
+      refreshPrintSheetImage(true);
+    }
+    try { window.print(); } catch (err) {}
+  }
+
+  function showKakaoPrintModal() {
+    openModal({
+      title: '카카오톡 안에서는 인쇄가 지원되지 않아요',
+      html: '<p class="modal-bullet">카톡 안에서 입력하신 기록은 카톡에만 따로 저장됩니다.</p>' +
+        '<p class="modal-bullet">홈 화면 아이콘(삼성 인터넷·크롬)으로 열어 한 번만 설정해 두시면, 기록도 계속 유지되고 PDF 인쇄도 바로 됩니다!</p>',
+      buttons: [
+        { label: '주소 복사하기', action: 'copyKakaoUrl', style: 'primary' },
+        { label: '닫기', action: 'closeModal', style: 'secondary' }
+      ]
+    });
+  }
+
+  function copyCurrentUrl(msg) {
+    var url = '';
+    try { url = location.href; } catch (e) {}
+    copyText(url).then(function (ok) {
+      if (ok) showToastPlain(msg || '주소를 복사했습니다. 삼성 인터넷·크롬 주소창에 붙여넣어 여세요.');
+      else showToastPlain('주소를 복사하지 못했습니다. 주소창의 주소를 길게 눌러 복사해 주세요.');
+    });
+  }
+
+  function initKakaoBanner() {
+    if (!isKakaoInApp()) return;
+    var b = document.getElementById('kakaoBanner');
+    if (b) setElHidden(b, false);
   }
 
   /* 활동결과 탭 ‘활동결과 저장’ 아래 최종 저장일 표시 (V1.1) */
@@ -2131,6 +2427,8 @@ main { display: block; }
           '<li>이 앱은 사용자 성명과 세례명만을 사용합니다.</li>' +
           '<li>입력한 활동기록은 각자 휴대폰에만 따로 저장되며, 외부 서버로 전송하지 않습니다.</li>' +
           '<li>따라서 개인정보 유출 우려가 없어 안심하고 사용하실 수 있습니다.</li>' +
+          '<li>카톡 링크와 홈 화면 아이콘은 저장공간이 따로예요. 한 번 아이콘을 만드신 뒤에는 항상 아이콘으로 열어 쓰세요.</li>' +
+          '<li>화면이 어둡게 보일 때는 삼성 인터넷(≡) → 설정 → 다크 모드에서 꺼 주세요.</li>' +
         '</ul>' +
       '</div>',
       buttons: [
@@ -2269,6 +2567,7 @@ main { display: block; }
     if (action === 'stayWeek') { closeModal(); return; }
     if (action === 'deleteArchive') { confirmDeleteArchive(); return; }
     if (action === 'selectFallback') { selectFallback(); return; }
+    if (action === 'copyKakaoUrl') { closeModal(); copyCurrentUrl('주소를 복사했습니다. 삼성 인터넷·크롬 주소창에 붙여넣어 여세요.'); return; }
     if (action === 'cancelCopy') { closeModal(); return; }
     if (action === 'confirmCopy') {
       var pending = !!modalCtx.copyPending;
@@ -2306,7 +2605,16 @@ main { display: block; }
     if (action === 'toggle-all') { toggleAllReport(); return; }
     if (action === 'copy-report') { copyCurrentReport(); return; }
     if (action === 'show-report') { showReport(); return; }
-    if (action === 'print-report') { try { window.print(); } catch (err) {} return; }
+    if (action === 'print-report') {
+      if (isKakaoInApp()) { showKakaoPrintModal(); return; }
+      printQuarterSheet(); return;
+    }
+    if (action === 'copy-url') { copyCurrentUrl(); return; }
+    if (action === 'close-kakao-banner') {
+      var kb = document.getElementById('kakaoBanner');
+      if (kb) setElHidden(kb, true);
+      return;
+    }
     if (action === 'save-report') { saveCurrentReport(); return; }
     if (action === 'save-now') { saveNow(); return; }
     if (action === 'archive-toggle') { toggleArchiveItem(el); return; }
@@ -2407,6 +2715,8 @@ main { display: block; }
     state.settings.groupName = state.settings.groupName || DEFAULT_GROUP;
     state.settings.meetingDay = meetingDayNum();
     state.settings.timeMode = timeModeVal();
+    getPrintVexImage();          /* V1.4.2: 인쇄용 고해상도 벡실리움 미리 불러 둠 */
+    initKakaoBanner();           /* V1.4.2: 카톡 인앱 브라우저일 때만 상단 안내 띠 표시 */
     renderPrintSheet();
     renderLastSavedNote();
     renderWeekInfo();
@@ -2449,7 +2759,13 @@ main { display: block; }
     timeMode: timeModeVal,
     weekInfoFromDate: weekInfoFromDate,
     showReport: showReport,
-    finishApp: finishApp
+    finishApp: finishApp,
+    isKakaoInApp: isKakaoInApp,
+    printSheetData: printSheetData,
+    printSheetSignature: printSheetSignature,
+    refreshPrintSheetImage: refreshPrintSheetImage,
+    printQuarterSheet: printQuarterSheet,
+    getLastPrintDraw: function () { return lastPrintDraw; }
   };
 })();
 </script>

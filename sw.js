@@ -1,7 +1,7 @@
 /* 레지오 활동보고 — 웹 호스팅용 오프라인 캐시 (선택 파일)
    인터넷에 올려 홈 화면에 추가했을 때, 비행기 모드나 전파가 약한 성당에서도 열리게 합니다.
    파일 하나만 카톡으로 주고받을 때는 이 파일이 없어도 앱이 그대로 동작합니다. */
-var CACHE_NAME = 'legion-report-v1.4.1';
+var CACHE_NAME = 'legion-report-v1.4.2';
 var ASSETS = ['./', './index.html', './manifest.json', './icon.svg', './icon-192.png', './icon-512.png'];
 
 /* 캐시 버전이 바뀌면 설치 시 새 파일을 HTTP 캐시까지 건너뛰고 받아 둡니다 */
