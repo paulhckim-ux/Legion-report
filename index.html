@@ -392,7 +392,7 @@ main { display: block; }
 .btn-small.navy { background: var(--navy-wash); }
 .btn-small.danger { border-color: #C8B4A4; color: var(--danger); background: #FFF9F7; }
 
-/* ===== 토스트(되돌리기 안내) ===== */
+/* ===== 토스트(안내 메시지) ===== */
 .toast {
   position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(1rem + env(safe-area-inset-bottom));
   width: calc(100% - 1.4rem); max-width: 560px; display: flex; align-items: center; gap: .5rem;
@@ -400,7 +400,6 @@ main { display: block; }
   box-shadow: 0 8px 24px rgba(10, 20, 35, .32); z-index: 60; font-size: .9rem; font-weight: 700;
 }
 .toast-msg { flex: 1; min-width: 0; line-height: 1.35; }
-.toast-undo { appearance: none; flex: none; border: 0; background: var(--gold); color: #fff; border-radius: 10px; min-height: 2.8rem; padding: 0 .9rem; font-size: .9rem; font-weight: 800; cursor: pointer; }
 
 /* ===== 모달 ===== */
 .modal-backdrop { position: fixed; top: 0; right: 0; bottom: 0; left: 0; background: rgba(18, 28, 42, .55); z-index: 100; display: flex; align-items: flex-end; justify-content: center; }
@@ -644,10 +643,9 @@ main { display: block; }
   </section>
 </main>
 
-<!-- ===== 되돌리기 토스트 ===== -->
+<!-- ===== 안내 토스트 ===== -->
 <div class="toast" id="toast" role="status" aria-live="polite" hidden>
   <span class="toast-msg" id="toastMsg"></span>
-  <button type="button" class="toast-undo" id="toastUndo" data-action="undo" hidden>되돌리기</button>
 </div>
 
 <!-- ===== 인쇄 전용: A4 1/4 제출용 활동보고 양식 (화면에는 숨김) =====
@@ -1090,27 +1088,6 @@ main { display: block; }
     var next = Math.max(0, Math.min(MAX_COUNT, prev + delta));
     if (next === prev) return;
     applyValue(id, next);
-    pushUndo(id, prev);
-    showUndoToast(labelOf(id), prev, next);
-  }
-
-  var undoStack = [];
-  var lastUndo = null;
-
-  function pushUndo(id, prev) {
-    var entry = { weekKey: activeKey(), id: id, prev: prev };
-    undoStack.push(entry);
-    if (undoStack.length > 100) undoStack.shift();
-    lastUndo = entry;
-  }
-
-  function undoLast() {
-    if (!lastUndo) return;
-    var e = lastUndo;
-    lastUndo = null;
-    if (e.weekKey !== activeKey()) { hideToast(); return; }
-    applyValue(e.id, e.prev);
-    showToastPlain(labelOf(e.id) + ' ' + e.prev + '회로 되돌렸습니다.', 3500);
   }
 
   function commitDirectEdit(el) {
@@ -1127,8 +1104,6 @@ main { display: block; }
     el.removeAttribute('data-prev');
     if (next !== prev) {
       applyValue(id, next);
-      pushUndo(id, prev);
-      showUndoToast(labelOf(id), prev, next);
     }
   }
 
@@ -1151,7 +1126,6 @@ main { display: block; }
   var archiveCountEl = $('archiveCount');
   var toastEl = $('toast');
   var toastMsgEl = $('toastMsg');
-  var toastUndoEl = $('toastUndo');
   var modalEl = $('modal');
   var modalTitleEl = $('modalTitle');
   var modalBodyEl = $('modalBody');
@@ -1879,17 +1853,8 @@ main { display: block; }
   }
 
   /* ---------- 토스트 ---------- */
-  function showUndoToast(label, prev, next) {
-    toastMsgEl.textContent = label + ' ' + prev + '회 → ' + next + '회';
-    toastUndoEl.hidden = false;
-    toastEl.hidden = false;
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { hideToast(); }, 6000);
-  }
   function showToastPlain(msg, ms) {
-    lastUndo = null;
     toastMsgEl.textContent = msg;
-    toastUndoEl.hidden = true;
     toastEl.hidden = false;
     clearTimeout(toastTimer);
     toastTimer = setTimeout(function () { hideToast(); }, ms || 4200);
@@ -1897,7 +1862,6 @@ main { display: block; }
   function hideToast() {
     clearTimeout(toastTimer);
     toastEl.hidden = true;
-    toastUndoEl.hidden = true;
   }
 
   /* ---------- 모달 ---------- */
@@ -2013,8 +1977,6 @@ main { display: block; }
 
   function afterWeekChange() {
     hideToast();
-    undoStack = [];
-    lastUndo = null;
     showAllReport = false;
     saveState();
     renderWeekInfo();
@@ -2236,7 +2198,7 @@ main { display: block; }
       if (next > MAX_COUNT) next = MAX_COUNT;
       inp.value = String(next);
       inp.removeAttribute('data-prev');
-      if (next !== prev) { applyValue(id, next); pushUndo(id, prev); }
+      if (next !== prev) { applyValue(id, next); }
     }
     var nInput = document.getElementById('settingsNameInput');
     if (nInput) {
@@ -2261,7 +2223,7 @@ main { display: block; }
       if (Math.floor(dv) === dv && dv >= 0 && dv <= 6 && dv !== meetingDayNum()) {
         state.settings.meetingDay = dv;
         state.activeDate = fmtDate(nearestMeetingDate(parseYMD(state.activeDate), dv));
-        undoStack = []; lastUndo = null; showAllReport = false;
+        showAllReport = false;
         renderWeekInfo(); syncAllInputs(); updateStats();
         if (activeTab === 3) renderCurrentReport();
       }
@@ -2270,7 +2232,7 @@ main { display: block; }
       var pickedMeeting = fmtDate(meetingDateForDate(parseYMD(datePickerEl.value)));
       if (pickedMeeting !== state.activeDate) {
         state.activeDate = pickedMeeting;
-        undoStack = []; lastUndo = null; showAllReport = false;
+        showAllReport = false;
         renderWeekInfo(); syncAllInputs(); updateStats();
         if (activeTab === 3) renderCurrentReport();
       }
@@ -2284,7 +2246,7 @@ main { display: block; }
         var hd = meetingDayNum();
         state.settings.timeMode = tm;
         state.activeDate = fmtDate(meetingDateForDate(midD, hd, tm));
-        undoStack = []; lastUndo = null; showAllReport = false;
+        showAllReport = false;
         renderWeekInfo(); syncAllInputs(); updateStats();
         if (activeTab === 3) renderCurrentReport();
       }
@@ -2363,8 +2325,6 @@ main { display: block; }
     state.activeDate = nextDate;
     closeModal();
     hideToast();
-    undoStack = [];
-    lastUndo = null;
     showAllReport = false;
     saveState();
     renderWeekInfo();
@@ -2603,7 +2563,6 @@ main { display: block; }
     if (action === 'finish-app') { finishApp(); return; }
     if (action === 'inc') { changeCount(el.getAttribute('data-id'), Number(el.getAttribute('data-amount')) || 1); return; }
     if (action === 'dec') { changeCount(el.getAttribute('data-id'), -1); return; }
-    if (action === 'undo') { undoLast(); return; }
     if (action === 'prev-week') { shiftWeek(-7); return; }
     if (action === 'next-week') { shiftWeek(7); return; }
     if (action === 'this-week') { goThisWeek(); return; }
