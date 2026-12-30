@@ -6,6 +6,7 @@
 <meta name="theme-color" content="#FAF8F4">
 <meta name="color-scheme" content="only light">
 <meta name="supported-color-schemes" content="light">
+<meta name="app-version" content="1.4.5">
 <title>레지오 활동보고</title>
 <meta name="description" content="천주교 레지오 마리애 주간 활동보고. 인터넷 없이 휴대폰에서 바로 쓰는 오프라인 활동 기록장입니다.">
 <meta name="mobile-web-app-capable" content="yes">
@@ -267,6 +268,45 @@ main { display: block; }
 .big-stepper { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .35rem; }
 .big-stepper .btn-step { width: 100%; min-width: 0; }
 .big-stepper .count-input { width: 100%; min-width: 0; }
+
+/* ===== V1.4.5 묵주기도 카드 — 3줄 =====
+   1줄: 묵주기도 · -1 · 합계횟수 · +1 · +5 · +10
+   2줄: 좌측이동 ‹ · 요일 7개(회합 요일이 맨 오른쪽) · 우측이동 ›
+   3줄: 2줄 요일 바로 아래 요일별 기도횟수 (같은 9열 그리드로 열 정렬) */
+.item.big.rosary { --rosary-arrow: clamp(24px, 7vw, 32px); gap: .34rem; padding: .3rem .55rem .36rem; }
+.rosary-top { display: flex; align-items: center; gap: .4rem; min-width: 0; }
+.rosary-top .item-name { flex: 0 0 auto; font-weight: 800; color: var(--navy); white-space: nowrap; }
+.rosary-ctrl { flex: 1 1 auto; min-width: 0; display: grid; grid-template-columns: 1fr 1.6fr 1fr 1fr 1.25fr; gap: .25rem; align-items: center; }
+.rosary-ctrl .btn-step { width: 100%; min-width: 0; height: 1.95rem; padding: 0 .08rem; font-size: clamp(13px, 3.8vw, 1rem); white-space: nowrap; }
+.rosary-total {
+  display: flex; align-items: center; justify-content: center; gap: .16rem; min-width: 0; height: 1.95rem; padding: 0 .1rem;
+  border: 1.5px solid var(--gold-line); border-radius: 12px; background: #fff; color: var(--navy);
+  line-height: 1; white-space: nowrap; overflow: hidden; font-variant-numeric: tabular-nums;
+}
+.rosary-total-lbl { font-size: clamp(9px, 2.6vw, 11px); font-weight: 700; color: var(--gold-dark); letter-spacing: -.02em; }
+.rosary-total-val { font-size: clamp(15px, 4.5vw, 1.22rem); font-weight: 800; }
+.rosary-grid { display: grid; grid-template-columns: var(--rosary-arrow) repeat(7, minmax(0, 1fr)) var(--rosary-arrow); gap: .25rem; align-items: center; }
+.rosary-move {
+  appearance: none; width: 100%; height: 2.15rem; padding: 0; border-radius: 11px; border: 1.5px solid var(--gold);
+  background: #FFF7E3; color: var(--gold-dark); font-size: clamp(10px, 3vw, .82rem); font-weight: 800; line-height: 1;
+  display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+}
+.rosary-move:active { background: #F6ECD9; }
+.rosary-day {
+  appearance: none; width: 100%; min-width: 0; height: 2.15rem; padding: 0; border-radius: 11px;
+  border: 1.5px solid #2E7D52; background: #F2F5F2; color: #1F6B45;
+  font-size: clamp(13px, 4.2vw, 1.05rem); font-weight: 800; line-height: 1; cursor: pointer;
+}
+/* 선택된 요일 = 글씨 크기(보통/크게) 버튼과 같은 반전 스타일(진한 초록 바탕 + 흰 글씨) */
+.rosary-day.on { background: #145C36; border-color: #145C36; color: #fff; font-weight: 900; }
+.rosary-counts { min-height: 1.2rem; margin-top: -.08rem; }
+.rosary-count {
+  min-width: 0; text-align: center; font-size: clamp(13px, 3.7vw, 1.02rem); font-weight: 800; color: var(--navy);
+  line-height: 1.15; font-variant-numeric: tabular-nums; overflow: hidden; white-space: nowrap;
+}
+.rosary-count.zero { color: #A9A396; font-weight: 600; }
+.rosary-count.on { color: #145C36; font-weight: 900; }
+.app-version { margin: .6rem 0 0; text-align: center; font-size: .72rem; font-weight: 700; color: #9A9384; letter-spacing: .02em; }
 
 .group-card {
   background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: .22rem .55rem .28rem;
@@ -673,6 +713,7 @@ main { display: block; }
               화면 탭 배치만 아래 TAB1_LAYOUT · TAB2_LAYOUT 으로 정합니다.
      ========================================================= */
   var STORAGE_KEY = 'legionReport.v1';
+  var APP_VERSION = 'V1.4.5';
   var DEFAULT_GROUP = '성직자들의 모후';
   var MAX_COUNT = 9999;
   var WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -813,17 +854,36 @@ main { display: block; }
       Object.keys(out.weeks).forEach(function (key) {
         var w = out.weeks[key] || {};
         var counts = {};
+        var legacyRosary = 0;
         if (w.counts && typeof w.counts === 'object') {
           Object.keys(w.counts).forEach(function (id) {
             if (ITEM_MAP[id]) {
               var n = Math.floor(Number(w.counts[id]));
+              /* V1.4.5: 묵주기도 합계(counts.rosary)는 아래 요일별 rosaryDays 7칸의 합으로 다시 맞춥니다 */
+              if (id === 'rosary') { if (n > 0) legacyRosary = n; return; }
               if (n > 0) counts[id] = Math.min(n, MAX_COUNT);
             }
           });
         }
+        /* V1.4.5: 요일별 묵주기도 횟수 [일,월,화,수,목,금,토].
+           V1.4.4 이하에서 합계만 저장한 주차는 그 합계를 회합 요일(2줄 맨 오른쪽 칸)에 그대로 보존합니다. */
+        var rdays = [0, 0, 0, 0, 0, 0, 0];
+        if (Object.prototype.toString.call(w.rosaryDays) === '[object Array]') {
+          for (var ri = 0; ri < 7; ri++) {
+            var rn = Math.floor(Number(w.rosaryDays[ri]));
+            rdays[ri] = (rn > 0) ? Math.min(rn, MAX_COUNT) : 0;
+          }
+          var rsum = 0;
+          for (var rj = 0; rj < 7; rj++) rsum += rdays[rj];
+          if (rsum > 0) counts.rosary = rsum;
+        } else if (legacyRosary > 0) {
+          rdays[out.settings.meetingDay] = Math.min(legacyRosary, MAX_COUNT);
+          counts.rosary = rdays[out.settings.meetingDay];
+        }
         cleanWeeks[key] = {
           meetingDate: (typeof w.meetingDate === 'string') ? w.meetingDate : null,
           counts: counts,
+          rosaryDays: rdays,
           updatedAt: w.updatedAt || null
         };
       });
@@ -1062,6 +1122,107 @@ main { display: block; }
   }
 
   /* =========================================================
+     V1.4.5 묵주기도 — 요일별 횟수(일~토 7칸)와 현재 선택 요일
+     · weeks[key].rosaryDays = [일,월,화,수,목,금,토] 요일별 횟수
+     · weeks[key].counts.rosary 는 7칸의 합계로 항상 맞춰 둡니다.
+       → 활동결과 보기 · 복사 글 · A4 공식 48칸 양식 · 보관함은 기존처럼 counts.rosary(합계)를 그대로 읽습니다.
+     ========================================================= */
+  var rosarySel = new Date().getDay();   /* 앱을 실행한 오늘 요일이 자동으로 반전 선택됩니다 */
+
+  function emptyRosaryDays() { return [0, 0, 0, 0, 0, 0, 0]; }
+  function rosarySum(arr) {
+    var s = 0;
+    for (var i = 0; i < 7; i++) s += Number(arr[i]) || 0;
+    return s;
+  }
+  /* 회합 요일이 맨 오른쪽(마지막 칸)이 되는 7일 순서 — 화요일 회합이면 수,목,금,토,일,월,화 */
+  function rosaryDayOrder() {
+    var md = meetingDayNum();
+    var order = [];
+    for (var i = 1; i <= 7; i++) order.push((md + i) % 7);
+    return order;
+  }
+  function rosaryDaysOf(weekKey) {
+    var w = state.weeks[weekKey];
+    if (!w || !w.rosaryDays) return emptyRosaryDays();
+    return w.rosaryDays;
+  }
+  function ensureWeekForEdit() {
+    var w = activeWeek();
+    var wk = state.weeks[w.key];
+    if (!wk) wk = state.weeks[w.key] = { meetingDate: w.meetingDate, counts: {}, rosaryDays: emptyRosaryDays(), updatedAt: null };
+    wk.meetingDate = w.meetingDate;
+    if (!wk.counts) wk.counts = {};
+    if (!wk.rosaryDays) wk.rosaryDays = emptyRosaryDays();
+    return wk;
+  }
+  /* 선택된 요일의 묵주기도 횟수 증감 — 0 미만으로 내려가지 않고, 합계(counts.rosary)도 바로 다시 계산 */
+  function changeRosaryDay(day, delta) {
+    if (!(Math.floor(day) === day && day >= 0 && day <= 6)) return;
+    var wk = ensureWeekForEdit();
+    var prev = Number(wk.rosaryDays[day]) || 0;
+    var next = Math.max(0, Math.min(MAX_COUNT, prev + delta));
+    if (next === prev) return;
+    wk.rosaryDays[day] = next;
+    var sum = rosarySum(wk.rosaryDays);
+    if (sum > 0) wk.counts.rosary = sum; else delete wk.counts.rosary;
+    wk.updatedAt = Date.now();
+    syncAllInputs();
+    updateStats();
+    saveState();
+  }
+  function selectRosaryDay(day) {
+    if (!(Math.floor(day) === day && day >= 0 && day <= 6)) return;
+    rosarySel = day;
+    syncRosaryUI();
+  }
+  /* 좌/우 이동 — 한 칸씩 순환(맨 왼쪽에서 왼쪽을 누르면 오른쪽 끝, 맨 오른쪽에서 오른쪽을 누르면 왼쪽 끝) */
+  function moveRosarySel(dir) {
+    var order = rosaryDayOrder();
+    var idx = -1;
+    for (var i = 0; i < order.length; i++) { if (order[i] === rosarySel) { idx = i; break; } }
+    if (idx < 0) idx = order.length - 1;
+    rosarySel = order[(idx + dir + order.length) % order.length];
+    syncRosaryUI();
+  }
+  function syncRosaryUI() {
+    var card = document.getElementById('rosaryCard');
+    if (!card) return;
+    var order = rosaryDayOrder();
+    var days = rosaryDaysOf(activeKey());
+    var sum = rosarySum(days);
+    var totalEl = document.getElementById('rosaryTotal');
+    if (totalEl) totalEl.textContent = String(sum);
+    var selCount = Number(days[rosarySel]) || 0;
+    var decBtn = document.getElementById('rosaryDec');
+    if (decBtn) {
+      var dis = selCount <= 0;
+      decBtn.disabled = dis;
+      decBtn.setAttribute('aria-disabled', dis ? 'true' : 'false');
+    }
+    var btns = document.querySelectorAll('#rosaryCard [data-rosary-day]');
+    for (var i = 0; i < btns.length && i < order.length; i++) {
+      var d = order[i];
+      var b = btns[i];
+      var on = (d === rosarySel);
+      b.setAttribute('data-day', d);
+      b.textContent = WEEKDAYS[d];
+      if (on) b.classList.add('on'); else b.classList.remove('on');
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      b.setAttribute('aria-label', WEEKDAY_NAMES[d] + ' 묵주기도 ' + (Number(days[d]) || 0) + '회' + (on ? ' (선택됨)' : ''));
+    }
+    var cells = document.querySelectorAll('#rosaryCard [data-rosary-count]');
+    for (var k = 0; k < cells.length && k < order.length; k++) {
+      var dd = order[k];
+      var c = cells[k];
+      var v = Number(days[dd]) || 0;
+      c.setAttribute('data-day', dd);
+      c.textContent = String(v);
+      c.className = 'rosary-count' + (v > 0 ? '' : ' zero') + (dd === rosarySel ? ' on' : '');
+    }
+  }
+
+  /* =========================================================
      4. 상태 변경
      ========================================================= */
   function applyValue(id, value) {
@@ -1178,8 +1339,44 @@ main { display: block; }
     '</div>';
   }
 
+  /* V1.4.5: 묵주기도 카드 — 3줄
+       1줄: 묵주기도 · -1 · 합계횟수 · +1 · +5 · +10
+       2줄: 좌측이동 ‹ · 요일 7개(회합 요일이 맨 오른쪽) · 우측이동 ›
+       3줄: 2줄 요일 바로 아래 요일별 기도횟수 */
+  function rosaryCardHTML() {
+    var slots = '';
+    for (var i = 0; i < 7; i++) {
+      slots += '<button type="button" class="rosary-day" data-action="rosary-day" data-rosary-day aria-pressed="false"></button>';
+    }
+    var cells = '';
+    for (var j = 0; j < 7; j++) {
+      cells += '<span class="rosary-count" data-rosary-count>0</span>';
+    }
+    return '<div class="item big rosary" data-item-id="rosary" id="rosaryCard">' +
+      '<div class="rosary-top">' +
+        '<span class="item-name">묵주기도</span>' +
+        '<div class="rosary-ctrl">' +
+          '<button type="button" class="btn-step minus rosary-dec" id="rosaryDec" data-action="rosary-dec" aria-label="선택한 요일 묵주기도 1회 빼기" disabled>-1</button>' +
+          '<span class="rosary-total" role="status" aria-live="polite" aria-atomic="true"><span class="rosary-total-lbl" aria-hidden="true">합계</span> <span class="rosary-total-val" id="rosaryTotal" data-rosary-total>0</span></span>' +
+          '<button type="button" class="btn-step plus" data-action="rosary-inc" data-amount="1" aria-label="선택한 요일 묵주기도 1회 더하기">+1</button>' +
+          '<button type="button" class="btn-step quick" data-action="rosary-inc" data-amount="5" aria-label="선택한 요일 묵주기도 5회 더하기">+5</button>' +
+          '<button type="button" class="btn-step quick" data-action="rosary-inc" data-amount="10" aria-label="선택한 요일 묵주기도 10회 더하기">+10</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="rosary-grid rosary-days">' +
+        '<button type="button" class="rosary-move" data-action="rosary-move" data-dir="-1" aria-label="선택한 요일을 왼쪽으로 이동">◀</button>' +
+        slots +
+        '<button type="button" class="rosary-move" data-action="rosary-move" data-dir="1" aria-label="선택한 요일을 오른쪽으로 이동">▶</button>' +
+      '</div>' +
+      '<div class="rosary-grid rosary-counts" aria-label="요일별 묵주기도 횟수">' +
+        '<span class="rosary-spacer" aria-hidden="true"></span>' + cells + '<span class="rosary-spacer" aria-hidden="true"></span>' +
+      '</div>' +
+    '</div>';
+  }
+
   function buildItemLists() {
     listTab1.innerHTML = TAB1_LAYOUT.map(function (id) {
+      if (id === 'rosary') return rosaryCardHTML();
       var it = ITEM_MAP[id];
       return it.big ? bigItemHTML(it) : itemHTML(it, false);
     }).join('');
@@ -1210,11 +1407,12 @@ main { display: block; }
       var v = getCount(id);
       if (document.activeElement !== inp) inp.value = String(v);
     }
-    var minusBtns = document.querySelectorAll('.btn-step.minus');
+    var minusBtns = document.querySelectorAll('.btn-step.minus[data-id]');
     for (var j = 0; j < minusBtns.length; j++) {
       var b = minusBtns[j];
       b.disabled = getCount(b.getAttribute('data-id')) <= 0;
     }
+    syncRosaryUI();
     var cards = document.querySelectorAll('[data-group-card]');
     for (var k = 0; k < cards.length; k++) {
       var card = cards[k];
@@ -2380,7 +2578,7 @@ main { display: block; }
         '<h3>간단 사용설명</h3>' +
         '<ol>' +
           '<li><strong>설정</strong>에서 단체명·이름·세례명·회합 요일·낮/밤 지단을 한 번만 입력해 두세요.</li>' +
-          '<li><strong>기도·미사</strong>와 <strong>방문·위령</strong> 탭에서 한 활동의 <strong>+1</strong> 버튼을 누르세요(묵주기도는 <strong>+5</strong>, <strong>+10</strong> 가능).</li>' +
+          '<li><strong>기도·미사</strong>와 <strong>방문·위령</strong> 탭에서 한 활동의 <strong>+1</strong> 버튼을 누르세요(묵주기도는 2줄에서 요일을 고른 뒤 <strong>+1</strong>·<strong>+5</strong>·<strong>+10</strong>).</li>' +
           '<li>중간이나 끝에 오른쪽 위 골드색 <strong>저장</strong> 버튼을 누르면 자동 보관됩니다.</li>' +
           '<li><strong>활동결과</strong> 탭에서 <strong>복사(카톡용)</strong> 또는 <strong>출력(PDF, A4 1/4)</strong>으로 제출하세요.</li>' +
         '</ol>' +
@@ -2395,7 +2593,8 @@ main { display: block; }
           '<li>카톡 링크와 홈 화면 아이콘은 저장공간이 따로예요. 한 번 아이콘을 만드신 뒤에는 항상 아이콘으로 열어 쓰세요.</li>' +
           '<li>화면이 어둡게 보일 때는 삼성 인터넷(≡) → 설정 → 다크 모드에서 꺼 주세요.</li>' +
         '</ul>' +
-      '</div>',
+      '</div>' +
+      '<p class="app-version">레지오 활동보고 ' + APP_VERSION + '</p>',
       buttons: [
         { label: '저장', action: 'saveSettings', style: 'primary' },
         { label: '취소', action: 'closeModal', style: 'secondary' }
@@ -2563,6 +2762,10 @@ main { display: block; }
     if (action === 'finish-app') { finishApp(); return; }
     if (action === 'inc') { changeCount(el.getAttribute('data-id'), Number(el.getAttribute('data-amount')) || 1); return; }
     if (action === 'dec') { changeCount(el.getAttribute('data-id'), -1); return; }
+    if (action === 'rosary-day') { selectRosaryDay(Number(el.getAttribute('data-day'))); return; }
+    if (action === 'rosary-move') { moveRosarySel(Number(el.getAttribute('data-dir')) || 0); return; }
+    if (action === 'rosary-inc') { changeRosaryDay(rosarySel, Number(el.getAttribute('data-amount')) || 1); return; }
+    if (action === 'rosary-dec') { changeRosaryDay(rosarySel, -1); return; }
     if (action === 'prev-week') { shiftWeek(-7); return; }
     if (action === 'next-week') { shiftWeek(7); return; }
     if (action === 'this-week') { goThisWeek(); return; }
@@ -2675,6 +2878,7 @@ main { display: block; }
      ========================================================= */
   function init() {
     normalizeActiveDate();
+    rosarySel = new Date().getDay();   /* V1.4.5: 앱 실행 시 오늘 요일을 자동 선택 */
     buildItemLists();
     state.settings.groupName = state.settings.groupName || DEFAULT_GROUP;
     state.settings.meetingDay = meetingDayNum();
@@ -2708,6 +2912,7 @@ main { display: block; }
 
   /* 검증용(개발 도구) — 화면에는 쓰이지 않습니다 */
   window.__legion = {
+    version: APP_VERSION,
     items: ITEMS,
     tab1Layout: TAB1_LAYOUT,
     tab2Layout: TAB2_LAYOUT,
@@ -2719,6 +2924,9 @@ main { display: block; }
     saveNow: saveNow,
     flushPendingInputs: flushPendingInputs,
     isStorageOK: function () { return storageOK; },
+    rosarySel: function () { return rosarySel; },
+    rosaryOrder: rosaryDayOrder,
+    rosaryDays: function () { return rosaryDaysOf(activeKey()).slice(); },
     meetingDay: meetingDayNum,
     timeMode: timeModeVal,
     weekInfoFromDate: weekInfoFromDate,
