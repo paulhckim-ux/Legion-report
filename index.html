@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#FAF8F4">
 <meta name="color-scheme" content="only light">
 <meta name="supported-color-schemes" content="light">
-<meta name="app-version" content="1.4.5">
+<meta name="app-version" content="1.4.6">
 <title>레지오 활동보고</title>
 <meta name="description" content="천주교 레지오 마리애 주간 활동보고. 인터넷 없이 휴대폰에서 바로 쓰는 오프라인 활동 기록장입니다.">
 <meta name="mobile-web-app-capable" content="yes">
@@ -713,7 +713,7 @@ main { display: block; }
               화면 탭 배치만 아래 TAB1_LAYOUT · TAB2_LAYOUT 으로 정합니다.
      ========================================================= */
   var STORAGE_KEY = 'legionReport.v1';
-  var APP_VERSION = 'V1.4.5';
+  var APP_VERSION = 'V1.4.6';
   var DEFAULT_GROUP = '성직자들의 모후';
   var MAX_COUNT = 9999;
   var WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -866,7 +866,8 @@ main { display: block; }
           });
         }
         /* V1.4.5: 요일별 묵주기도 횟수 [일,월,화,수,목,금,토].
-           V1.4.4 이하에서 합계만 저장한 주차는 그 합계를 회합 요일(2줄 맨 오른쪽 칸)에 그대로 보존합니다. */
+           V1.4.4 이하에서 합계만 저장한 주차는 그 합계를 회합 요일 칸에 그대로 보존합니다.
+           V1.4.6: 회합 요일 칸은 밤 지단이면 2줄 맨 오른쪽, 낮 지단이면 2줄 맨 왼쪽 칸입니다. */
         var rdays = [0, 0, 0, 0, 0, 0, 0];
         if (Object.prototype.toString.call(w.rosaryDays) === '[object Array]') {
           for (var ri = 0; ri < 7; ri++) {
@@ -980,10 +981,14 @@ main { display: block; }
 
   /* =========================================================
      3. 날짜 · 주차 계산 — 설정한 ‘회합 요일’과 ‘회합 시간대(지단)’를 따릅니다.
-        · 밤 지단(기본): 지난 회합 다음날 ~ 이번 회합 당일. 회합 당일(밤) 활동까지 포함.
+        · 밤 지단(기본): 지난 회합 다음날 00:00 ~ 이번 회합 당일 23:59. 회합 당일(밤) 활동까지 포함.
                           예) 화요일 → 수~화, 기준 회합일 = 종료일인 화요일
-        · 낮 지단       : 이번 회합일 ~ 다음 회합 전날.
+                          새 주차 전환: 회합일 다음날 00:00 부터
+                          묵주기도 요일 순서: 회합 다음날부터 시작해 회합 요일이 맨 오른쪽 (수 목 금 토 일 월 화)
+        · 낮 지단       : 이번 회합일 13:00(오후 1시) ~ 다음 회합일 12:59.
                           예) 화요일 → 화~월, 기준 회합일 = 시작일인 화요일
+                          새 주차 전환: 회합일 13:00 부터 (회합일 00:00~12:59 는 아직 이전 주차)
+                          묵주기도 요일 순서: 회합일부터 시작해 회합 전날이 맨 오른쪽 (화 수 목 금 토 일 월)
      ========================================================= */
   function pad2(n) { return (n < 10 ? '0' : '') + n; }
   function parseYMD(s) {
@@ -1033,6 +1038,16 @@ main { display: block; }
   function meetingDateForDate(d, dayNum, mode) {
     var m = normTimeMode(mode === undefined ? timeModeVal() : mode);
     return (m === 'night') ? meetingOnOrAfter(d, dayNum) : meetingDayOf(d, dayNum);
+  }
+  /* V1.4.6 낮 지단: 회합일 13:00(오후 1시)부터 그 회합일의 새 주차가 시작됩니다.
+     회합일 00:00~12:59 는 아직 이전 회합일의 주차입니다. (밤 지단은 날짜 경계 00:00 그대로) */
+  var DAY_PERIOD_START_HOUR = 13;
+  function periodMeetingDateAt(d, dayNum, mode) {
+    var m = normTimeMode(mode === undefined ? timeModeVal() : mode);
+    if (m === 'night') return meetingOnOrAfter(d, dayNum);
+    var dw = meetingDayNum(dayNum);
+    if (d.getDay() === dw && d.getHours() < DAY_PERIOD_START_HOUR) return addDays(d, -7);
+    return meetingDayOf(d, dayNum);
   }
   function isoWeek(d) {
     var t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
@@ -1092,9 +1107,11 @@ main { display: block; }
     };
   }
 
-  /* 오늘 날짜가 속한 주(현재 회차)의 기준 회합일 */
+  /* 오늘(지금 시각)이 속한 주(현재 회차)의 기준 회합일 — getHours() 로 시각까지 반영합니다.
+     · 밤 지단: 회합일 다음날 00:00 부터 새 주차
+     · 낮 지단: 회합일 13:00 부터 새 주차 (회합일 00:00~12:59 는 이전 주차) */
   function currentPeriodMeetingDate() {
-    return fmtDate(meetingDateForDate(new Date()));
+    return fmtDate(periodMeetingDateAt(new Date()));
   }
 
   function normalizeActiveDate() {
@@ -1135,11 +1152,14 @@ main { display: block; }
     for (var i = 0; i < 7; i++) s += Number(arr[i]) || 0;
     return s;
   }
-  /* 회합 요일이 맨 오른쪽(마지막 칸)이 되는 7일 순서 — 화요일 회합이면 수,목,금,토,일,월,화 */
+  /* V1.4.6 묵주기도 2줄 요일 순서 — 회합 요일이 항상 맨 오른쪽(마지막 칸)
+     · 밤 지단: 회합 다음날부터 시작 (화요일 회합 → 수,목,금,토,일,월,화)
+     · 낮 지단: 회합일부터 시작     (화요일 회합 → 화,수,목,금,토,일,월) */
   function rosaryDayOrder() {
     var md = meetingDayNum();
     var order = [];
-    for (var i = 1; i <= 7; i++) order.push((md + i) % 7);
+    var first = (timeModeVal() === 'day') ? 0 : 1;
+    for (var i = first; i < first + 7; i++) order.push((md + i) % 7);
     return order;
   }
   function rosaryDaysOf(weekKey) {
@@ -1341,6 +1361,7 @@ main { display: block; }
 
   /* V1.4.5: 묵주기도 카드 — 3줄
        1줄: 묵주기도 · -1 · 합계횟수 · +1 · +5 · +10
+     · 낮 지단: 회합일부터 시작 (화요일 회합 → 화,수,목,금,토,일,월) [V1.4.6]
        2줄: 좌측이동 ‹ · 요일 7개(회합 요일이 맨 오른쪽) · 우측이동 ›
        3줄: 2줄 요일 바로 아래 요일별 기도횟수 */
   function rosaryCardHTML() {
@@ -2196,6 +2217,32 @@ main { display: block; }
     afterWeekChange();
   }
 
+  /* V1.4.6: 앱을 켜 둔 채 새 주차 경계(밤 지단: 회합일 다음날 00:00 · 낮 지단: 회합일 13:00)를
+     지나면 자동으로 새 주차로 넘어갑니다. 지난 주에 저장한 내용은 지우지 않습니다. */
+  var periodWatchCurrent = null;
+  var periodWatchTimer = null;
+  function checkPeriodRollover() {
+    var cur = currentPeriodMeetingDate();
+    if (periodWatchCurrent === null) { periodWatchCurrent = cur; return false; }
+    if (cur === periodWatchCurrent) return false;
+    periodWatchCurrent = cur;
+    var stored = isValidDateStr(state.activeDate) ? state.activeDate : null;
+    /* 지난 주(또는 그 이전)를 보고 있었을 때만 새 주차로 옮깁니다. 미리 보던 다음 주(미래 날짜)는 그대로 둡니다. */
+    if (!stored || stored < cur) {
+      state.activeDate = cur;
+      rosarySel = new Date().getDay();
+      afterWeekChange();
+      showToastPlain('새 주차로 넘어갔습니다. (' + activeWeek().label + ')', 3200);
+      return true;
+    }
+    return false;
+  }
+  function startPeriodWatch() {
+    periodWatchCurrent = currentPeriodMeetingDate();
+    if (periodWatchTimer) clearInterval(periodWatchTimer);
+    periodWatchTimer = setInterval(checkPeriodRollover, 30000);
+  }
+
   function toggleAllReport() {
     showAllReport = !showAllReport;
     renderCurrentReport();
@@ -2572,7 +2619,7 @@ main { display: block; }
       '<div class="modal-field">' +
         '<label for="settingsTimeMode">회합 시간대 (지단)</label>' +
         '<select id="settingsTimeMode" aria-describedby="timeModeHelp">' + timeOpts + '</select>' +
-        '<p class="modal-help" id="timeModeHelp"><strong>밤 지단</strong>(기본): 지난 회합 다음날 ~ 이번 회합 당일. 회합 당일(밤) 활동까지 포함합니다. 예) 화요일 → 수~화<br><strong>낮 지단</strong>: 이번 회합일 ~ 다음 회합 전날. 예) 화요일 → 화~월</p>' +
+        '<p class="modal-help" id="timeModeHelp"><strong>밤 지단</strong>(기본): 지난 회합 다음날 00:00 ~ 이번 회합 당일 23:59. 회합 당일(밤) 활동까지 포함합니다. 예) 화요일 → 수~화 (묵주기도 요일 순서 수~화)<br><strong>낮 지단</strong>: 이번 회합일 오후 1시(13:00) ~ 다음 회합일 낮 12:59. 회합일 오후 1시가 지나야 새 주차로 바뀝니다. 예) 화요일 → 화~월 (묵주기도 요일 순서 화~월)</p>' +
       '</div>' +
       '<div class="guide-note" role="note" aria-label="간단 사용설명">' +
         '<h3>간단 사용설명</h3>' +
@@ -2871,6 +2918,7 @@ main { display: block; }
   window.addEventListener('beforeunload', autoSaveOnLeave);
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'hidden') autoSaveOnLeave();
+    else checkPeriodRollover();
   });
 
   /* =========================================================
@@ -2879,6 +2927,7 @@ main { display: block; }
   function init() {
     normalizeActiveDate();
     rosarySel = new Date().getDay();   /* V1.4.5: 앱 실행 시 오늘 요일을 자동 선택 */
+    startPeriodWatch();               /* V1.4.6: 켜 둔 채 새 주차 경계를 지나면 자동 전환 */
     buildItemLists();
     state.settings.groupName = state.settings.groupName || DEFAULT_GROUP;
     state.settings.meetingDay = meetingDayNum();
@@ -2930,6 +2979,8 @@ main { display: block; }
     meetingDay: meetingDayNum,
     timeMode: timeModeVal,
     weekInfoFromDate: weekInfoFromDate,
+    currentPeriodMeetingDate: currentPeriodMeetingDate,
+    checkPeriodRollover: checkPeriodRollover,
     showReport: showReport,
     finishApp: finishApp,
     isKakaoInApp: isKakaoInApp,
