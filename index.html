@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#FAF8F4">
 <meta name="color-scheme" content="only light">
 <meta name="supported-color-schemes" content="light">
-<meta name="app-version" content="1.4.6">
+<meta name="app-version" content="1.4.7">
 <title>레지오 활동보고</title>
 <meta name="description" content="천주교 레지오 마리애 주간 활동보고. 인터넷 없이 휴대폰에서 바로 쓰는 오프라인 활동 기록장입니다.">
 <meta name="mobile-web-app-capable" content="yes">
@@ -253,9 +253,15 @@ main { display: block; }
 .btn-step.minus { background: #FFFDF9; border-color: #CDBFA8; color: #7A6A55; }
 .btn-step.minus:disabled { opacity: .38; cursor: default; }
 .btn-step.quick { background: var(--gold-soft); border-color: var(--gold); color: var(--gold-dark); }
+/* V1.4.7 숫자 세로정렬 — 횟수 입력칸 안의 숫자가 칸 가운데보다 위로 치우쳐 보이던 문제 수정.
+   원인: 입력칸(input)은 글꼴의 줄 높이(한글 글꼴은 글자 크기의 약 1.2~1.45배)로 글자를 위에서부터 배치하는데,
+         숫자 크기(1.45rem)가 칸 높이(1.74rem)에 꽉 차 있어 줄 높이가 칸보다 커지고 그래서 숫자가 위로 밀렸습니다.
+   해결: 숫자만 들어가는 칸이므로 라틴 숫자 글꼴(Roboto → Helvetica Neue → Arial)을 쓰고 line-height:1 로 줄 높이를
+         글자 크기와 같게 맞춰, 칸 높이 안에서 정확히 세로 가운데에 놓이게 했습니다. (칸 크기·글자 크기는 그대로) */
 .count-input {
   width: 3.4rem; height: 1.74rem; text-align: center; font-size: 1.45rem; font-weight: 800; color: var(--navy);
   border: 1.5px solid var(--gold-line); border-radius: 12px; background: #FFFBF3; padding: 0;
+  font-family: Roboto, 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif; line-height: 1;
 }
 .count-input:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 0 3px rgba(180, 138, 62, .2); background: #fff; }
 
@@ -713,7 +719,7 @@ main { display: block; }
               화면 탭 배치만 아래 TAB1_LAYOUT · TAB2_LAYOUT 으로 정합니다.
      ========================================================= */
   var STORAGE_KEY = 'legionReport.v1';
-  var APP_VERSION = 'V1.4.6';
+  var APP_VERSION = 'V1.4.7';
   var DEFAULT_GROUP = '성직자들의 모후';
   var MAX_COUNT = 9999;
   var WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
